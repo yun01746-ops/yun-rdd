@@ -30,6 +30,13 @@ jobs:
           npx cap add android
           find android/app/src/main/res -name "ic_launcher*.png" -exec cp "0edb0330-ea55-11f1-9cda-1968d3e7a08b (1).png" {} \;
 
+      - name: Add audio access (permission + native bridge)
+        run: |
+          MANIFEST=android/app/src/main/AndroidManifest.xml
+          sed -i '/android.permission.INTERNET/a\    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />\n    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />' "$MANIFEST"
+          grep -q READ_MEDIA_AUDIO "$MANIFEST" || { echo "Izin audio gagal ditambahkan ke manifest"; cat "$MANIFEST"; exit 1; }
+          cp MainActivity.java android/app/src/main/java/com/retro/diskdesk/MainActivity.java
+
       - name: Build APK
         run: |
           cd android
