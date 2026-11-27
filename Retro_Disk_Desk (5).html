@@ -51,7 +51,7 @@ canvas{image-rendering:pixelated;touch-action:none;display:block}
 <canvas id="pile"></canvas>
 <canvas id="tl"></canvas>
 <canvas id="crt"></canvas>
-<div id="list"><div id="lpan"><div id="lhead"><span class="ttl">LIST LAGU</span><span id="lx">X</span><span class="bt" id="mn">-</span><span id="mv">MIN 80S</span><span class="bt" id="mp">+</span><span class="sp"></span><span class="bt" id="scn">SCAN</span></div><div id="lbody"></div></div></div>
+<div id="list"><div id="lpan"><div id="lhead"><span class="ttl">LIST LAGU</span><span id="lx">X</span></div><div id="lbody"></div></div></div>
 <button id="shk" type="button"><b>KOCOK</b></button>
 <div class="tip" id="tip"><b></b></div><div class="tip" id="toast"><b></b></div><div class="tip" id="np"><b></b></div>
 <script>
@@ -198,28 +198,32 @@ inp.onchange=async function(){
   scanning=false;
   add=add.filter(function(a){var dup=lib.some(function(l){return l.fname===a.fname&&l.size===a.size});if(dup)URL.revokeObjectURL(a.url);return!dup});
   lib=lib.concat(add);pickTray();add.forEach(function(a){dbPut({name:a.fname,size:a.size,dur:a.dur,blob:a.file}).then(function(k){a.key=k;a.file=null;if(a.dead&&k!=null)dbDel(k)})});
-  toast((add.length?add.length+' lagu masuk':'Tidak ada lagu baru')+(skip?' ('+skip+' dilewati <'+MIN+'S)':''));ctek(1);if(listOn)renderList();
+  toast((add.length?add.length+' lagu masuk':'Tidak ada lagu baru')+'');ctek(1);if(listOn)renderList();
 };
 
 /* ---------- scan: filter durasi minimum + jembatan ke Android ---------- */
-var MIN=80,scanTimer=0,hid={};
-try{var m0=parseInt(localStorage.getItem('rdd_min'),10);if(m0>=0)MIN=m0}catch(e){}
+var MIN=0,scanTimer=0,hid={};
 try{(JSON.parse(localStorage.getItem('rdd_hid')||'[]')).forEach(function(k){hid[k]=1})}catch(e){}
 function saveHid(){try{localStorage.setItem('rdd_hid',JSON.stringify(Object.keys(hid).map(Number)))}catch(e){}}
-function updMin(){$('#mv').textContent='MIN '+MIN+'S'}
-function setMin(v){MIN=Math.max(0,Math.min(600,v));try{localStorage.setItem('rdd_min',MIN)}catch(e){}updMin();ctek(1.2)}
 function cleanTitle(n){return n.replace(/\.[^.]+$/,'').replace(/_+/g,' ')}
-function hasBridge(){try{return typeof Android!=='undefined'&&Android&&typeof Android.scan!=='undefined'}catch(e){return false}}
-function doScan(user){
-  if(hasBridge()){
-    if(scanning)return;
-    scanning=true;scanP=.05;clearInterval(scanTimer);scanTimer=setInterval(function(){scanP=Math.min(.9,scanP+.03)},120);
-    toast('Memindai lagu >= '+MIN+' detik...');Android.scan(MIN);
-  }else if(user)toast('Scan otomatis hanya jalan di app Android. Ketuk kotak disk untuk pilih manual');
+var BR=null;
+function getBridge(){
+  if(BR)return BR;
+  try{if(typeof Android!=='undefined'&&Android&&typeof Android.scan!=='undefined')return BR=Android}catch(e){}
+  try{for(var k in window){try{var o=window[k];if(o&&typeof o==='object'&&typeof o.scan!=='undefined'&&k!=='localStorage')return BR=o}catch(e){}}}catch(e){}
+  return null;
+}
+function doScan(){
+  var b=getBridge();
+  if(!b){return false}
+  if(scanning)return true;
+  scanning=true;scanP=.05;clearInterval(scanTimer);scanTimer=setInterval(function(){scanP=Math.min(.9,scanP+.03)},120);
+  try{b.scan(0)}catch(e){clearInterval(scanTimer);scanning=false;toast('Gagal membaca lagu di HP');return false}
+  return true;
 }
 window.__rddScan=function(r){
   clearInterval(scanTimer);scanning=false;
-  if(!r||r.denied){toast('Izin audio ditolak. Beri izin lalu ketuk SCAN');return}
+  if(!r||r.denied){toast('Izin audio ditolak. Izinkan akses musik di pengaturan app');return}
   var items=r.items.filter(function(i){return!hid[i.id]}),ids={};items.forEach(function(i){ids[i.id]=1});
   var inUse=function(t){return(hd&&hd.t===t)||(cd&&cd.t===t)};
   var gone=0;lib.filter(function(t){return t.nid!=null&&!ids[t.nid]&&!inUse(t)}).forEach(function(t){removeTrack(t,true);gone++});
@@ -231,11 +235,10 @@ window.__rddScan=function(r){
     lib.push({title:cleanTitle(i.name),url:'/media/'+i.id,dur:i.dur,col:COLS[hash(i.name)%COLS.length],fname:i.name,size:i.size,key:null,nid:i.id});added++;
   });
   pickTray();if(listOn)renderList();
-  toast(lib.length+' lagu (>='+MIN+'S)'+(r.skipped?', '+r.skipped+' pendek dilewati':'')+(added?'':' - tidak ada yang baru'));ctek(1);
+  toast(lib.length+' lagu'+(added?' ('+added+' baru)':''));ctek(1);
 };
-$('#mn').onclick=function(){setMin(MIN-10)};$('#mp').onclick=function(){setMin(MIN+10)};$('#scn').onclick=function(){doScan(true)};updMin();
 function picker(){inp.click()}
-document.addEventListener('visibilitychange',function(){if(!document.hidden&&ac&&ac.state==='suspended')ac.resume()});
+document.addEventListener('visibilitychange',function(){if(!document.hidden){if(ac&&ac.state==='suspended')ac.resume();if(!scanning)doScan()}});
 
 /* ---------- playback ---------- */
 function nextIdx(){
@@ -531,7 +534,7 @@ var lst=$('#list'),lbody=$('#lbody'),listOn=false;
 function inKb(p){var a=p.x-OX,b=2*(p.y-OY+3),u=(a+b)/2,v=(b-a)/2;return u>=4&&u<=54&&v>=56&&v<=77}
 function renderList(){
   lbody.innerHTML='';
-  if(!lib.length){var e=document.createElement('div');e.className='empty';e.textContent='KOSONG. KETUK SCAN';lbody.appendChild(e);return}
+  if(!lib.length){var e=document.createElement('div');e.className='empty';e.textContent='KOSONG';lbody.appendChild(e);return}
   lib.forEach(function(t,i){var cur=hd&&hd.i===i,d=document.createElement('div'),n=document.createElement('span'),x=document.createElement('span'),arm=false;
     d.className='row'+(cur?' cur':'');n.className='t';n.textContent=(cur?'> ':'')+t.title;x.className='dx';x.textContent='X';
     x.onclick=function(e){e.stopPropagation();if(!arm){arm=true;x.textContent='HAPUS?';x.style.color='#b5523b';setTimeout(function(){arm=false;x.textContent='X';x.style.color=''},2500)}else delSong(i)};
@@ -661,7 +664,7 @@ function drawCrt(){
 }
 window.addEventListener('resize',function(){layout();drawCrt();sizeTl();if(pileOn)sizePile()});
 layout();drawCrt();sizeTl();renderBase();requestAnimationFrame(frame);
-setTimeout(function(){if(!lib.length&&!scanning)toast('Ketuk keyboard lalu SCAN, atau ketuk kotak')},1200);
+setTimeout(function(){if(!lib.length&&!scanning)toast(getBridge()?'Tidak ada lagu ditemukan':'Akses HP tidak terdeteksi. Ketuk kotak untuk pilih manual')},1500);
 })();
 </script>
 </body>
