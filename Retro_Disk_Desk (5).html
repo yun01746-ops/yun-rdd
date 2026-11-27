@@ -209,12 +209,13 @@ function saveHid(){try{localStorage.setItem('rdd_hid',JSON.stringify(Object.keys
 function updMin(){$('#mv').textContent='MIN '+MIN+'S'}
 function setMin(v){MIN=Math.max(0,Math.min(600,v));try{localStorage.setItem('rdd_min',MIN)}catch(e){}updMin();ctek(1.2)}
 function cleanTitle(n){return n.replace(/\.[^.]+$/,'').replace(/_+/g,' ')}
+function hasBridge(){try{return typeof Android!=='undefined'&&Android&&typeof Android.scan!=='undefined'}catch(e){return false}}
 function doScan(user){
-  if(window.Android&&Android.scan){
+  if(hasBridge()){
     if(scanning)return;
     scanning=true;scanP=.05;clearInterval(scanTimer);scanTimer=setInterval(function(){scanP=Math.min(.9,scanP+.03)},120);
     toast('Memindai lagu >= '+MIN+' detik...');Android.scan(MIN);
-  }else if(user)picker();
+  }else if(user)toast('Scan otomatis hanya jalan di app Android. Ketuk kotak disk untuk pilih manual');
 }
 window.__rddScan=function(r){
   clearInterval(scanTimer);scanning=false;
@@ -309,7 +310,7 @@ function screenContent(ts){
     var pr=au.duration?au.currentTime/au.duration:0;s.fillStyle=DG;s.fillRect(1,17,26,1);s.fillStyle=CR;s.fillRect(1,17,Math.floor(pr*26),1);
     if(state==='paused'||Math.floor(ts/600)%2){s.fillStyle=G;if(state==='paused'){s.fillRect(2,2,1,4);s.fillRect(4,2,1,4)}else{s.fillRect(2,2,1,3);s.fillRect(3,3,1,1)}}
   }else{idleScreen(ts)}
-  if(mode>=0)modeIcon(mode,18,2,CR);
+  if(mode>=0&&(state==='playing'||state==='paused')&&!scanning)modeIcon(mode,18,2,CR);
 }
 
 function modeIcon(m,x,y,c){
