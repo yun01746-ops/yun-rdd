@@ -206,39 +206,26 @@ var MIN=0,scanTimer=0,hid={};
 try{(JSON.parse(localStorage.getItem('rdd_hid')||'[]')).forEach(function(k){hid[k]=1})}catch(e){}
 function saveHid(){try{localStorage.setItem('rdd_hid',JSON.stringify(Object.keys(hid).map(Number)))}catch(e){}}
 function cleanTitle(n){return n.replace(/\.[^.]+$/,'').replace(/_+/g,' ')}
-var BR=null;
-function getBridge(){
-  if(BR)return BR;
-  try{if(typeof Android!=='undefined'&&Android&&typeof Android.scan!=='undefined')return BR=Android}catch(e){}
-  try{for(var k in window){try{var o=window[k];if(o&&typeof o==='object'&&typeof o.scan!=='undefined'&&k!=='localStorage')return BR=o}catch(e){}}}catch(e){}
-  return null;
-}
+function hasNative(){try{return typeof AndroidAudio!=='undefined'&&typeof AndroidAudio.getDeviceTracks!=='undefined'}catch(e){return false}}
 function doScan(){
-  var b=getBridge();
-  if(!b){return false}
-  if(scanning)return true;
-  scanning=true;scanP=.05;clearInterval(scanTimer);scanTimer=setInterval(function(){scanP=Math.min(.9,scanP+.03)},120);
-  try{b.scan(0)}catch(e){clearInterval(scanTimer);scanning=false;toast('Gagal membaca lagu di HP');return false}
-  return true;
-}
-window.__rddScan=function(r){
-  clearInterval(scanTimer);scanning=false;
-  if(!r||r.denied){toast('Izin audio ditolak. Izinkan akses musik di pengaturan app');return}
-  var items=r.items.filter(function(i){return!hid[i.id]}),ids={};items.forEach(function(i){ids[i.id]=1});
+  if(!hasNative())return false;
+  var arr;try{arr=JSON.parse(AndroidAudio.getDeviceTracks()||'[]')}catch(e){arr=[]}
+  var items=arr.filter(function(i){return!hid[i.id]}),ids={};items.forEach(function(i){ids[i.id]=1});
   var inUse=function(t){return(hd&&hd.t===t)||(cd&&cd.t===t)};
-  var gone=0;lib.filter(function(t){return t.nid!=null&&!ids[t.nid]&&!inUse(t)}).forEach(function(t){removeTrack(t,true);gone++});
+  lib.filter(function(t){return t.nid!=null&&!ids[t.nid]&&!inUse(t)}).forEach(function(t){removeTrack(t,true)});
   var have={};lib.forEach(function(t){if(t.nid!=null)have[t.nid]=1});
   var added=0;
   items.forEach(function(i){
     if(have[i.id])return;
-    if(lib.some(function(l){return l.nid==null&&l.fname===i.name&&l.size===i.size}))return;
-    lib.push({title:cleanTitle(i.name),url:'/media/'+i.id,dur:i.dur,col:COLS[hash(i.name)%COLS.length],fname:i.name,size:i.size,key:null,nid:i.id});added++;
+    var nm=i.title||i.name||'';
+    lib.push({title:cleanTitle(nm),url:i.url,dur:0,col:COLS[hash(String(i.name||nm))%COLS.length],fname:i.name||nm,size:0,key:null,nid:i.id});added++;
   });
-  pickTray();if(listOn)renderList();
-  toast(lib.length+' lagu'+(added?' ('+added+' baru)':''));ctek(1);
-};
+  if(added){pickTray();if(listOn)renderList();toast(lib.length+' lagu');ctek(1)}
+  return true;
+}
 function picker(){inp.click()}
-document.addEventListener('visibilitychange',function(){if(!document.hidden){if(ac&&ac.state==='suspended')ac.resume();if(!scanning)doScan()}});
+(function(){var n=0,t=setInterval(function(){if(lib.length||++n>20||!hasNative()){clearInterval(t);return}doScan()},1500)})();
+document.addEventListener('visibilitychange',function(){if(!document.hidden){if(ac&&ac.state==='suspended')ac.resume();doScan()}});
 
 /* ---------- playback ---------- */
 function nextIdx(){
@@ -664,7 +651,7 @@ function drawCrt(){
 }
 window.addEventListener('resize',function(){layout();drawCrt();sizeTl();if(pileOn)sizePile()});
 layout();drawCrt();sizeTl();renderBase();requestAnimationFrame(frame);
-setTimeout(function(){if(!lib.length&&!scanning)toast(getBridge()?'Tidak ada lagu ditemukan':'Akses HP tidak terdeteksi. Ketuk kotak untuk pilih manual')},1500);
+setTimeout(function(){if(!lib.length&&!scanning)toast(hasNative()?'Tidak ada lagu. Cek izin akses musik':'Ketuk kotak untuk pilih lagu manual')},1500);
 })();
 </script>
 </body>
