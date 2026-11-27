@@ -22,16 +22,13 @@ jobs:
 
       - name: Setup Capacitor & Icon
         run: |
-          mkdir -p www assets
+          mkdir -p www
           cp "Retro_Disk_Desk (5).html" www/index.html
-          cp "0edb0330-ea55-11f1-9cda-1968d3e7a08b (1).png" assets/icon-only.png
-          cp "0edb0330-ea55-11f1-9cda-1968d3e7a08b (1).png" assets/icon-foreground.png
           npm init -y
           npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
-          npm install -D @capacitor/assets
           npx cap init "Retro Disk Desk" "com.retro.diskdesk" --web-dir=www
           npx cap add android
-          npx capacitor-assets generate --android --iconBackgroundColor '#000000'
+          find android/app/src/main/res -name "ic_launcher*.png" -exec cp "0edb0330-ea55-11f1-9cda-1968d3e7a08b (1).png" {} \;
 
       - name: Build APK
         run: |
